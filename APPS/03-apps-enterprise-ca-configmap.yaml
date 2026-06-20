@@ -1,0 +1,32 @@
+# APPS Enterprise CA ConfigMap — Provides the enterprise root/intermediate CA chain
+# to the cluster-wide trust store via the Proxy/cluster trustedCA mechanism.
+# Namespace: openshift-config
+#
+# RULES:
+#   - Data KEY must be exactly "ca-bundle.crt" — the operator looks for this key.
+#   - Namespace must be "openshift-config" — operator ignores CMs elsewhere.
+#   - Do NOT write to openshift-config-managed/trusted-ca-bundle directly —
+#     that ConfigMap is operator-managed and will be overwritten.
+#   - Include enterprise ROOT and any INTERMEDIATE CAs here (not the leaf/server cert).
+#
+# APPLY:
+#   oc apply -f 03-apps-enterprise-ca-configmap.yaml
+#
+# SUBSTITUTIONS REQUIRED:
+#   <enterprise-ca-cm-name>         e.g. enterprise-ca-bundle
+#   <ENTERPRISE_ROOT_CA_PEM>        PEM content of your root CA cert
+#   <ENTERPRISE_INTERMEDIATE_CA_PEM> PEM content of intermediate CA (remove block if not needed)
+# -----------------------------------------------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: <enterprise-ca-cm-name>
+  namespace: openshift-config
+data:
+  ca-bundle.crt: |
+    -----BEGIN CERTIFICATE-----
+    <ENTERPRISE_ROOT_CA_PEM>
+    -----END CERTIFICATE-----
+    -----BEGIN CERTIFICATE-----
+    <ENTERPRISE_INTERMEDIATE_CA_PEM>
+    -----END CERTIFICATE-----

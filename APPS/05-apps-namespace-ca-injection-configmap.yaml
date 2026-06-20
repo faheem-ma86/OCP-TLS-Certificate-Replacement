@@ -1,0 +1,56 @@
+# APPS Namespace CA Injection ConfigMap — Triggers the Cluster Network Operator to
+# inject the merged cluster trusted CA bundle into a specific workload namespace.
+#
+# HOW IT WORKS:
+#   1. You create this ConfigMap EMPTY (no data:) in the target namespace.
+#   2. The label "config.openshift.io/inject-trusted-cabundle: true" signals the
+#      Cluster Network Operator to populate the "ca-bundle.crt" key automatically.
+#   3. Your workload mounts the ConfigMap and sets SSL_CERT_FILE / REQUESTS_CA_BUNDLE
+#      to /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem (or any mount path).
+#
+# APPLY (one per workload namespace):
+#   oc apply -f 05-apps-namespace-ca-injection-configmap.yaml
+#
+# VERIFY the operator populated it:
+#   oc get configmap trusted-ca-bundle -n <workload-namespace> \
+#     -o jsonpath='{.data.ca-bundle\.crt}' | head -5
+#
+# PREREQUISITE: manifest 04 (Proxy/cluster trustedCA) must already be applied,
+#   otherwise ca-bundle.crt will be populated with only the system bundle.
+#
+# SUBSTITUTIONS REQUIRED:
+#   <workload-namespace>   namespace where your application pods run
+# -----------------------------------------------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trusted-ca-bundle
+  namespace: <workload-namespace>
+  labels:
+    config.openshift.io/inject-trusted-cabundle: "true"
+# INTENTIONALLY NO data: block.
+# The Cluster Network Operator populates ca-bundle.crt automatically.
+
+---
+# EXAMPLE: Mount the injected CA bundle into your application pod.
+# Add this to your Deployment/DeploymentConfig spec.template.spec:
+#
+# containers:
+#   - name: my-app
+#     volumeMounts:
+#       - name: trusted-ca
+#         mountPath: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+#         subPath: ca-bundle.crt
+#         readOnly: true
+#     env:
+#       - name: SSL_CERT_FILE
+#         value: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+#       - name: REQUESTS_CA_BUNDLE
+#         value: /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+# volumes:
+#   - name: trusted-ca
+#     configMap:
+#       name: trusted-ca-bundle
+#       items:
+#         - key: ca-bundle.crt
+#           path: ca-bundle.crt

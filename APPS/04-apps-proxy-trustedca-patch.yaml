@@ -1,0 +1,26 @@
+# APPS Proxy trustedCA Patch — Wires the enterprise CA ConfigMap into the cluster-wide
+# trusted CA bundle. The Cluster Network Operator merges it with the system CA store
+# and republishes the result to openshift-config-managed/trusted-ca-bundle.
+#
+# APPLY:
+#   oc patch proxy cluster \
+#     --type=merge \
+#     --patch-file 04-apps-proxy-trustedca-patch.yaml
+#
+# WAIT AFTER APPLY (3–8 min for CNO to regenerate the merged bundle):
+#   oc get co | grep -Ev "True\s+False\s+False"
+#
+# ROLLBACK:
+#   oc patch proxy cluster --type=json \
+#     -p '[{"op":"remove","path":"/spec/trustedCA"}]'
+#
+# SUBSTITUTIONS REQUIRED:
+#   <enterprise-ca-cm-name>   must match metadata.name in 03-apps-enterprise-ca-configmap.yaml
+# -----------------------------------------------------------------------------
+apiVersion: config.openshift.io/v1
+kind: Proxy
+metadata:
+  name: cluster
+spec:
+  trustedCA:
+    name: <enterprise-ca-cm-name>

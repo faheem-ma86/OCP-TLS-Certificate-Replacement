@@ -1,0 +1,50 @@
+# API APIServer Patch — Registers the named TLS cert for the external API hostname.
+# This is SNI-based: the apiserver presents this cert only when the client's
+# TLS SNI matches one of the listed names[].
+#
+# IMPORTANT: This does NOT replace the internal cluster CA. OpenShift continues
+# using its internal serving cert for api-int / control-plane / internal mTLS.
+# You are ADDING a named cert for the external api hostname only (recommended).
+#
+# APPLY:
+#   oc patch apiserver cluster \
+#     --type=merge \
+#     --patch-file 02-api-apiserver-patch.yaml
+#
+# WAIT AFTER APPLY (5–15+ min — rolls control-plane apiserver pods ONE AT A TIME):
+#   oc get co/kube-apiserver -w
+#   # Done when: PROGRESSING=False, AVAILABLE=True, DEGRADED=False
+#
+#   Verify all apiserver pods reached the new revision:
+#   oc get pods -n openshift-kube-apiserver -l apiserver=true \
+#     -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.metadata.labels.revision}{"\n"}{end}'
+#
+# ROLLBACK:
+#   oc patch apiserver cluster --type=json \
+#     -p '[{"op":"remove","path":"/spec/servingCerts/namedCertificates"}]'
+#   oc get co/kube-apiserver -w   # wait 5–15 min for rollback rollout
+#
+# SUBSTITUTIONS REQUIRED:
+#   <cluster-name>    your cluster name
+#   <base-domain>     your base domain
+#   <api-secret-name> must match metadata.name in 01-api-tls-secret.yaml
+# -----------------------------------------------------------------------------
+apiVersion: config.openshift.io/v1
+kind: APIServer
+metadata:
+  name: cluster
+spec:
+  servingCerts:
+    namedCertificates:
+      - names:
+          - api.<cluster-name>.<base-domain>
+        servingCertificate:
+          name: <api-secret-name>
+      # OPTIONAL: uncomment below to also serve this cert on the internal endpoint.
+      # Only do this after verifying enterprise CA is trusted cluster-wide (APPS
+      # manifests 03 + 04 must already be applied and verified).
+      #
+      # - names:
+      #     - api-int.<cluster-name>.<base-domain>
+      #   servingCertificate:
+      #     name: <api-secret-name>
